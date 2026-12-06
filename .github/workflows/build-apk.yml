@@ -1,8 +1,11 @@
+
 name: Build Android APK
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches:
+      - main
+      - master
   workflow_dispatch:
 
 permissions:
@@ -11,6 +14,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -25,19 +29,31 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           cmdline-tools-version: 'latest'
-          packages: |-
-            platform-tools
-            platforms;android-35
-            build-tools;35.0.0
           accept-android-sdk-licenses: true
+          packages: 'platform-tools,platforms;android-35,build-tools;35.0.0'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
 
-      - name: Build debug APK
+      - name: Verify Android SDK
+        run: |
+          sdkmanager --list_installed
+          echo "Android SDK installation verified"
+
+      - name: Build Debug APK
         run: gradle --no-daemon assembleDebug
+
+      - name: Verify APK
+        run: |
+          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "$APK_PATH" ]; then
+            echo "ERROR: APK was not generated"
+            exit 1
+          fi
+          echo "APK successfully generated"
+          ls -lh "$APK_PATH"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -45,3 +61,4 @@ jobs:
           name: BlockRushBlitz-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 14
